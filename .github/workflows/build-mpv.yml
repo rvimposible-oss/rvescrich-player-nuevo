@@ -104,7 +104,7 @@ jobs:
         run: |
           set -eux
 
-          export ANDROID_NDK_ROOT="$PWD/android-ndk-r30"
+          export ANDROID_NDK_ROOT="$PWD/sdk/android-ndk-r30"
           export PATH="$ANDROID_NDK_ROOT:$PATH"
 
           test -x "$ANDROID_NDK_ROOT/ndk-build"
@@ -121,7 +121,7 @@ jobs:
 
           MPV="$GITHUB_WORKSPACE/mpv-android"
           PREFIX="$MPV/buildscripts/prefix/arm64"
-          NDK="$MPV/buildscripts/android-ndk-r30"
+          NDK="$MPV/buildscripts/sdk/android-ndk-r30"
           STAGE="$GITHUB_WORKSPACE/native-libs/arm64-v8a"
 
           mkdir -p "$STAGE"
