@@ -46,6 +46,20 @@ jobs:
             https://github.com/mpv-android/mpv-android.git \
             mpv-android
 
+      - name: Activar PIC en Mbed TLS
+        working-directory: mpv-android
+        run: |
+          set -eux
+          python3 - <<'PYCODE'
+          p = "buildscripts/scripts/mbedtls.sh"
+          s = open(p).read()
+          old = 'make "${opts[@]}" -j$cores no_test'
+          new = 'export CFLAGS="${CFLAGS:-} -fPIC"\nmake "${opts[@]}" -j$cores no_test'
+          assert s.count(old) == 1
+          open(p, "w").write(s.replace(old, new))
+          PYCODE
+          grep -n -B1 -A1 'CFLAGS=.*fPIC' buildscripts/scripts/mbedtls.sh
+
       - name: Adaptar puente JNI a nuestro paquete
         working-directory: mpv-android
         run: |
