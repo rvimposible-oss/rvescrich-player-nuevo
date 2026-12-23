@@ -105,8 +105,7 @@ jobs:
           find "$PREFIX/lib" -maxdepth 1 \( -type f -o -type l \) -name '*.so*' \
             -exec cp -L -v {} "$STAGE/" \;
 
-          find "$MPV/app/src/main/libs/arm64-v8a" \
-            -maxdepth 1 -type f -name '*.so' \
+          find "$MPV/app/src/main" -type f -name 'libplayer.so' \
             -exec cp -v {} "$STAGE/" \;
 
           cp "$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" \
