@@ -35,6 +35,10 @@ jobs:
             python3 python3-pip perl patch \
             bison flex texinfo \
             libssl-dev
+          python3 -m pip install --user --upgrade 'meson>=1.11.0'
+          export PATH="$HOME/.local/bin:$PATH"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          meson --version
 
       - name: Descargar mpv-android oficial
         run: |
