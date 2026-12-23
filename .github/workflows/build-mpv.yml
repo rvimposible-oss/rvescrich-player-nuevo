@@ -1,0 +1,131 @@
+name: Build rvescrich libmpv ARM64
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build-mpv.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout proyecto
+        uses: actions/checkout@v4
+
+      - name: Instalar herramientas Linux
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            git curl wget unzip zip \
+            build-essential cmake ninja-build meson \
+            autoconf automake libtool libtool-bin \
+            pkg-config gperf gettext nasm yasm \
+            python3 python3-pip perl patch \
+            bison flex texinfo \
+            libssl-dev
+
+      - name: Descargar mpv-android oficial
+        run: |
+          git clone --depth 1 \
+            https://github.com/mpv-android/mpv-android.git \
+            mpv-android
+
+      - name: Adaptar puente JNI a nuestro paquete
+        working-directory: mpv-android
+        run: |
+          set -eux
+          sed -i \
+            's/Java_is_xyz_mpv_MPVLib_/Java_com_rvescrich_tv_MPVLib_/' \
+            app/src/main/jni/jni_utils.h
+
+          sed -i \
+            's#is/xyz/mpv/MPVLib#com/rvescrich/tv/MPVLib#' \
+            app/src/main/jni/jni_utils.cpp
+
+          grep -n 'jni_func_name' app/src/main/jni/jni_utils.h
+          grep -n 'MPVLib' app/src/main/jni/jni_utils.cpp
+
+      - name: Instalar Android SDK y NDK oficiales
+        working-directory: mpv-android/buildscripts
+        run: |
+          set -eux
+          IN_CI=1 ./include/download-sdk.sh
+
+      - name: Descargar dependencias multimedia
+        working-directory: mpv-android/buildscripts
+        run: |
+          set -eux
+          IN_CI=1 ./include/download-deps.sh
+
+      - name: Compilar dependencias FFmpeg para ARM64
+        working-directory: mpv-android/buildscripts
+        run: |
+          set -eux
+          ./buildall.sh --only-deps mpv --arch arm64
+
+      - name: Compilar libmpv para ARM64
+        working-directory: mpv-android/buildscripts
+        run: |
+          set -eux
+          ./buildall.sh -n mpv --arch arm64
+
+      - name: Compilar puente JNI Android
+        working-directory: mpv-android/buildscripts
+        run: |
+          set -eux
+
+          export ANDROID_NDK_ROOT="$PWD/android-ndk-r30"
+          export PATH="$ANDROID_NDK_ROOT:$PATH"
+
+          test -x "$ANDROID_NDK_ROOT/ndk-build"
+          test -f prefix/arm64/lib/libmpv.so
+
+          PREFIX64="$(realpath prefix/arm64)" \
+            "$ANDROID_NDK_ROOT/ndk-build" \
+            -C ../app/src/main \
+            -j2
+
+      - name: Preparar bibliotecas ARM64
+        run: |
+          set -eux
+
+          MPV="$GITHUB_WORKSPACE/mpv-android"
+          PREFIX="$MPV/buildscripts/prefix/arm64"
+          NDK="$MPV/buildscripts/android-ndk-r30"
+          STAGE="$GITHUB_WORKSPACE/native-libs/arm64-v8a"
+
+          mkdir -p "$STAGE"
+
+          find "$PREFIX/lib" -maxdepth 1 \( -type f -o -type l \) -name '*.so*' \
+            -exec cp -L -v {} "$STAGE/" \;
+
+          find "$MPV/app/src/main/libs/arm64-v8a" \
+            -maxdepth 1 -type f -name '*.so' \
+            -exec cp -v {} "$STAGE/" \;
+
+          cp "$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" \
+            "$STAGE/"
+
+          echo "===== BIBLIOTECAS GENERADAS ====="
+          ls -lh "$STAGE"
+
+          test -f "$STAGE/libmpv.so"
+          test -f "$STAGE/libplayer.so"
+          test -f "$STAGE/libc++_shared.so"
+
+          cd native-libs
+          sha256sum arm64-v8a/*.so > SHA256SUMS
+          zip -r rvescrich-mpv-arm64.zip arm64-v8a SHA256SUMS
+
+      - name: Publicar bibliotecas nativas
+        uses: actions/upload-artifact@v4
+        with:
+          name: rvescrich-mpv-arm64
+          path: native-libs/rvescrich-mpv-arm64.zip
+          retention-days: 14
