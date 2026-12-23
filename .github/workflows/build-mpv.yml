@@ -18,6 +18,12 @@ jobs:
       - name: Checkout proyecto
         uses: actions/checkout@v4
 
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
       - name: Instalar herramientas Linux
         run: |
           sudo apt-get update
